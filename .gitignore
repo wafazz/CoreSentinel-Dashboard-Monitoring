@@ -1,0 +1,11 @@
+node_modules/
+
+# Local machine binding — each user creates their own from the example file.
+iris-monitor.config.json
+
+# Personal working notes, not part of the distributable tool.
+session-memory.md
+
+# Logs and OS noise
+*.log
+.DS_Store

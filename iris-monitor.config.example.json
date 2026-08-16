@@ -1,0 +1,9 @@
+{
+  "coresentinelPath": "~/Desktop/CS",
+  "port": 7777,
+  "myrRate": 4.25,
+  "roster": [
+    "Atlas", "Kai", "Nova", "Rex", "Luna", "Vera", "Cato", "Sage", "Argus",
+    "Cipher", "Aegis", "Delta", "Indra", "Echo", "Probe", "Scout", "Ledger"
+  ]
+}

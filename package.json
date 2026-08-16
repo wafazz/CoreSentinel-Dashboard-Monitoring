@@ -1,0 +1,40 @@
+{
+  "name": "coresentinel-monitor",
+  "version": "1.0.0",
+  "description": "A zero-dependency local dashboard for Claude Code sessions and CoreSentinel project progress.",
+  "main": "server.js",
+  "bin": {
+    "coresentinel-monitor": "server.js"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [
+    "claude-code",
+    "coresentinel",
+    "dashboard",
+    "monitoring",
+    "token-usage",
+    "agents"
+  ],
+  "author": "Fakrul",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wafazz/CoreSentinel-Dashboard-Monitoring.git"
+  },
+  "bugs": {
+    "url": "https://github.com/wafazz/CoreSentinel-Dashboard-Monitoring/issues"
+  },
+  "homepage": "https://github.com/wafazz/CoreSentinel-Dashboard-Monitoring#readme",
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "server.js",
+    "public/",
+    "iris-monitor.config.example.json",
+    "README.md",
+    "LICENSE"
+  ]
+}

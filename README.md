@@ -1,120 +1,58 @@
-# CoreSentinel Monitoring
+# CoreSentinel Multi-AI Monitoring Dashboard
 
-A local, zero-dependency dashboard for [Claude Code](https://claude.com/claude-code) sessions
-and [CoreSentinel](https://github.com/wafazz/CoreSentinel) project progress.
+A local, zero-dependency real-time observability dashboard for **multi-AI coding assistants** (Claude Code, Google Antigravity, Gemini CLI, OpenAI Codex, Cursor IDE, etc.) and [CoreSentinel](https://github.com/wafazz/CoreSentinel) project progress & telemetry.
 
-It reads the JSONL transcripts Claude Code already writes to `~/.claude/projects` and renders
-live token burn, cost, per-agent status and project progress in the browser. Nothing is sent
-anywhere — the server binds to localhost and only ever reads from your own disk.
+It automatically aggregates session transcripts, token burn, live squad sub-agents, and project milestones across multiple AI environments into a single unified dashboard on localhost.
 
-## What it shows
+---
 
-- **Live now** — sessions active in the last 60 seconds, with model, project and current tool
-- **Squad board** — one card per roster agent: running, completed, stalled or idle
-- **Task agents** — ad-hoc subagents outside the named roster
-- **Token & cost charts** — hourly burn and daily spend, cache-aware pricing, optional MYR conversion
-- **Projects / Token mix** — cost split by project and by model
-- **CoreSentinel progress** — completion percentage per project profile in your `Projects/` folder
+## 🌟 Key Features
 
-## Requirements
+- **Multi-AI Host Aggregation**:
+  - 🟣 **Claude Code** (`~/.claude/projects`)
+  - 🔵 **Google Antigravity & Gemini CLI** (`~/.gemini/antigravity-cli/brain`, `~/.gemini/tmp`)
+  - 🟢 **OpenAI Codex** (`~/.codex/sessions`)
+  - 🟠 **Cursor IDE** (`~/.cursor`)
+  - 🛡️ **CoreSentinel Records & Telemetry** (`records/metrics.jsonl`, `records/events.jsonl`)
+- **Instant AI Host Filter**: Switch effortlessly between *All AI Hosts* or drill down into a specific AI provider (Claude, Antigravity, etc.).
+- **Live Activity Stream**: Real-time tool invocations (`run_command`, `view_file`, `replace_file_content`, `grep_search`, `Bash`, etc.) with sub-second SSE updates.
+- **Squad Board**: Monitors the 17 CoreSentinel squad specialist agents (`Scout`, `Architect`, `Builder`, `Tester`, `Security`, `Reviewer`, `Optimizer`, `DevOps`, etc.) and ad-hoc task agents with `running`, `completed`, `stalled`, or `idle` indicators.
+- **Multi-AI Token & Cost Analytics**: Accurate pricing engine supporting Anthropic Claude (3.7 Sonnet, 3.5 Sonnet, Haiku, Opus), Google Gemini (3.7 Flash, 2.5 Pro, 2.0 Flash, 1.5 Pro), OpenAI (GPT-4o, o1, o3-mini), DeepSeek, and custom models.
+- **CoreSentinel Progress & Telemetry**: Visual milestone tracking from `Projects/*.md` plus real-time core telemetry events and latency metrics.
 
-- Node.js 20 or newer (no npm dependencies)
-- Claude Code, having written at least one session to `~/.claude/projects`
-- Optionally, a CoreSentinel install to bind to
+---
 
-## Install
+## 🚀 Quick Start
 
+### 1. Start the Dashboard
 ```bash
-git clone https://github.com/wafazz/CoreSentinel-Dashboard-Monitoring.git
-cd CoreSentinel-Dashboard-Monitoring
 npm start
 ```
+Then open <http://localhost:7777> in your browser.
 
-Then open <http://localhost:7777>.
+---
 
-## Binding your CoreSentinel path
-
-The dashboard needs to know where *your* CoreSentinel folder lives. It looks in four places,
-first match wins:
-
-| Priority | Source | Example |
-| --- | --- | --- |
-| 1 | `--cs=` flag | `node server.js --cs=~/Desktop/CS` |
-| 2 | `CORESENTINEL_PATH` env var | `CORESENTINEL_PATH=~/dev/CoreSentinel npm start` |
-| 3 | `iris-monitor.config.json` | `{ "coresentinelPath": "~/Desktop/CS" }` |
-| 4 | Auto-detect | `~/Desktop/CS`, `~/Desktop/CoreSentinel`, `~/CoreSentinel`, `~/.coresentinel` |
-
-`~` is expanded, and relative paths resolve against your current directory.
-
-For a permanent binding, copy the example config and edit it:
-
-```bash
-cp iris-monitor.config.example.json iris-monitor.config.json
-```
+## ⚙️ Configuration (`iris-monitor.config.json`)
 
 ```json
 {
-  "coresentinelPath": "~/Desktop/CS",
+  "coresentinelPath": "C:/Users/fakrul.hakim/OneDrive - Daythree Digital Berhad/Desktop/CS",
   "port": 7777,
   "myrRate": 4.25,
-  "roster": ["Atlas", "Kai", "Nova"]
+  "roster": [
+    "Scout", "Architect", "Builder", "Tester", "Security", "Reviewer",
+    "Optimizer", "DevOps", "Migrator", "Database", "API", "AI-Spec",
+    "Debugger", "Flaky-Fixer", "Incident", "Doc-Writer", "Evolver"
+  ],
+  "aiSources": [
+    { "id": "claude", "name": "Claude Code", "path": "~/.claude/projects" },
+    { "id": "antigravity", "name": "Google Antigravity", "path": "~/.gemini/antigravity-cli/brain" }
+  ]
 }
 ```
 
-`iris-monitor.config.json` is gitignored, so your local path never ends up in a commit.
+---
 
-The resolved path is printed at startup and shown under the **CoreSentinel progress** panel,
-so you can confirm the binding took. If nothing is bound, session and token monitoring still
-work in full — only the progress panel goes quiet.
+## 🛡️ CoreSentinel Integration
 
-## Configuration reference
-
-| Key | Flag | Env | Default |
-| --- | --- | --- | --- |
-| `coresentinelPath` | `--cs=` | `CORESENTINEL_PATH` | auto-detected |
-| `port` | `--port=` | — | `7777` |
-| `myrRate` | `--myr=` | — | `4.25` |
-| `roster` | — | — | the 17 CoreSentinel squad agents |
-
-`roster` is the list of named agents given a permanent card on the Squad board. Agents not on
-the list still appear under **Task agents**. Override it if your setup names its agents
-differently.
-
-## How progress is read
-
-Each `Projects/*.md` profile in your CoreSentinel folder is scanned for completion markers, in
-this order:
-
-1. `[✔]` and `[ ]` checkboxes, if the profile uses them
-2. Otherwise, list items under the `## Completed` and `## Remaining` headings
-
-Files starting with `_` (such as `_template.md`) are skipped. Profiles with no markers of
-either kind are omitted from the panel.
-
-The panel also flags mojibake — `[✔]` markers that were mangled into `[â` by an encoding
-round-trip — so you can spot corrupted profiles.
-
-## Running it in the background (macOS)
-
-Create `~/Library/LaunchAgents/com.example.coresentinel-monitor.plist` pointing at
-`node /full/path/to/server.js`, with `RunAtLoad` and `KeepAlive` set, then:
-
-```bash
-launchctl load ~/Library/LaunchAgents/com.example.coresentinel-monitor.plist
-```
-
-The dashboard is then always at <http://localhost:7777> after login.
-
-## Privacy
-
-Everything is local. The server reads `~/.claude/projects` and your CoreSentinel folder, holds
-the parsed result in memory, and serves it over `http://localhost`. There is no telemetry, no
-outbound request, and no dependency tree to audit.
-
-Note that session transcripts contain your prompts and file paths. Do not expose the port
-beyond localhost, and do not commit screenshots of the dashboard without checking what is in
-them.
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+The dashboard binds automatically to your CoreSentinel root (`CORESENTINEL_PATH`, `--cs=`, or config) to surface project progress, squad contracts, and telemetry records in real time.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CoreSentinel Monitoring</title>
+<title>CoreSentinel Multi-AI Monitoring</title>
 <style>
 :root {
   color-scheme: light;
@@ -70,13 +70,13 @@ body {
   -webkit-font-smoothing: antialiased;
   transition: background .25s ease, color .25s ease;
 }
-.wrap { max-width: 1500px; margin: 0 auto; padding: 20px 22px 64px; }
+.wrap { max-width: 1540px; margin: 0 auto; padding: 20px 22px 64px; }
 :focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; border-radius: 6px; }
 
 .topbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
 .brand { display: flex; align-items: baseline; gap: 10px; }
 .brand h1 {
-  font-size: 17px; font-weight: 650; letter-spacing: .04em; margin: 0;
+  font-size: 18px; font-weight: 700; letter-spacing: .03em; margin: 0;
   background: linear-gradient(96deg, var(--s1), var(--s3) 48%, var(--s4));
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
@@ -107,6 +107,57 @@ button.ghost {
 }
 button.ghost:hover { background: var(--raise); color: var(--ink); border-color: var(--axis); }
 
+.prov-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;
+  background: var(--surface); border: 1px solid var(--hair); border-radius: 12px; padding: 10px 14px;
+  box-shadow: var(--shadow);
+}
+.prov-label { font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-right: 4px; }
+
+/* Dedicated Per-AI Host Comparison Section */
+.host-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; margin-bottom: 18px;
+}
+.host-card {
+  background: var(--surface); border: 1px solid var(--hair); border-radius: 12px; padding: 16px;
+  box-shadow: var(--shadow); position: relative; overflow: hidden;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.host-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
+.host-card::before {
+  content: ''; position: absolute; inset: 0 0 auto 0; height: 3.5px;
+  background: var(--h-color, var(--s1));
+}
+.host-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.host-title { font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 6px; }
+.host-vendor { font-size: 11px; color: var(--muted); }
+.host-badge {
+  margin-left: auto; font-size: 11px; padding: 2px 8px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--hair); color: var(--ink-2);
+}
+.host-badge.live { background: rgba(12,163,12,.15); color: var(--good); border-color: rgba(12,163,12,.3); }
+
+.host-metrics {
+  display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;
+  background: var(--surface-2); border-radius: 8px; padding: 10px; margin-bottom: 10px;
+}
+.h-stat { display: flex; flex-direction: column; }
+.h-stat-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+.h-stat-val { font-size: 17px; font-weight: 700; color: var(--ink); margin-top: 2px; }
+.h-stat-sub { font-size: 11px; color: var(--ink-2); margin-top: 2px; }
+
+.h-breakdown { font-size: 11.5px; color: var(--ink-2); display: flex; flex-direction: column; gap: 4px; border-top: 1px dashed var(--hair); padding-top: 8px; }
+.h-row { display: flex; align-items: center; justify-content: space-between; }
+.h-row span.lab { color: var(--muted); }
+.h-row span.val { font-family: var(--mono); font-size: 11px; color: var(--ink); }
+
+.tool-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.tool-pill {
+  font-size: 10.5px; font-family: var(--mono); background: var(--wash);
+  border: 1px solid var(--hair); border-radius: 4px; padding: 1px 6px; color: var(--ink-2);
+}
+.tool-pill b { color: var(--ink); font-weight: 600; }
+
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(186px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .tile {
   position: relative; overflow: hidden;
@@ -121,7 +172,7 @@ button.ghost:hover { background: var(--raise); color: var(--ink); border-color: 
   background: var(--accent, var(--s1));
 }
 .tile .lab { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.tile .val { font-size: 28px; font-weight: 620; margin-top: 6px; letter-spacing: -.015em; }
+.tile .val { font-size: 26px; font-weight: 620; margin-top: 6px; letter-spacing: -.015em; }
 .tile .sub { font-size: 12px; color: var(--ink-2); margin-top: 3px; }
 .tile .micro { margin-top: 9px; height: 26px; }
 .tile .micro svg { display: block; width: 100%; height: 26px; }
@@ -176,7 +227,7 @@ button.ghost:hover { background: var(--raise); color: var(--ink); border-color: 
 .sess-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
 .stream { margin-top: 11px; max-height: 268px; overflow-y: auto; }
 .ev {
-  display: grid; grid-template-columns: 62px 84px minmax(0,1fr);
+  display: grid; grid-template-columns: 62px 90px minmax(0,1fr);
   gap: 9px; align-items: baseline; padding: 3px 4px;
   font-size: 12px; border-bottom: 1px solid var(--wash); border-radius: 4px;
 }
@@ -245,7 +296,7 @@ button.ghost:hover { background: var(--raise); color: var(--ink); border-color: 
 .stackleg b { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .stackleg em { color: var(--muted); font-style: normal; font-variant-numeric: tabular-nums; }
 
-.mixrow { display: grid; grid-template-columns: 96px minmax(0,1fr) 96px; gap: 10px; align-items: center; padding: 4px 0; }
+.mixrow { display: grid; grid-template-columns: 110px minmax(0,1fr) 110px; gap: 10px; align-items: center; padding: 4px 0; }
 .mixrow:hover { background: var(--wash); border-radius: 6px; }
 .mixlab { font-size: 12px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 7px; }
 .mixlab b { width: 9px; height: 9px; border-radius: 3px; flex: none; }
@@ -297,12 +348,32 @@ th.num button { flex-direction: row-reverse; }
 .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: var(--muted); margin-top: 11px; }
 .legend b { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 .hint { font-size: 11px; color: var(--muted); margin-top: 9px; }
+
+.prov-tag {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 550;
+  padding: 2px 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--hair);
+  color: var(--ink-2); white-space: nowrap;
+}
+.prov-tag.claude { border-color: rgba(144, 133, 233, 0.4); color: var(--s7); }
+.prov-tag.antigravity { border-color: rgba(57, 135, 229, 0.4); color: var(--s1); }
+.prov-tag.gemini { border-color: rgba(25, 158, 112, 0.4); color: var(--s3); }
+.prov-tag.codex { border-color: rgba(0, 131, 0, 0.4); color: var(--s6); }
+.prov-tag.cursor { border-color: rgba(217, 89, 38, 0.4); color: var(--s2); }
+
+.telemetry-events { display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow-y: auto; margin-top: 10px; }
+.t-event {
+  display: flex; align-items: baseline; gap: 8px; font-size: 11.5px;
+  padding: 4px 6px; border-radius: 6px; background: var(--wash);
+}
+.t-time { font-family: var(--mono); color: var(--muted); font-size: 10.5px; }
+.t-sub { font-weight: 600; color: var(--s4); }
+.t-val { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="topbar">
-    <div class="brand"><h1>CoreSentinel Monitoring</h1><span>coresentinel agentic work</span></div>
+    <div class="brand"><h1>🛡️ CoreSentinel Monitoring</h1><span>Multi-AI Telemetry & Agent Observability</span></div>
     <div class="spacer"></div>
     <div class="pill"><i class="dot" id="ldot"></i><span id="lstat">connecting…</span></div>
     <div class="pill" id="scanpill">—</div>
@@ -310,6 +381,16 @@ th.num button { flex-direction: row-reverse; }
     <button class="ghost" id="rescan">Rescan</button>
   </div>
 
+  <!-- Multi-AI Host Filter Bar -->
+  <div class="prov-bar">
+    <span class="prov-label">Filter AI Host:</span>
+    <div class="chips" id="provfilter" style="margin:0"></div>
+  </div>
+
+  <!-- Dedicated Per-AI Host Comparison Cards: Tokens, Cost, Tool Calls -->
+  <div class="host-grid" id="hostgrid"></div>
+
+  <!-- Primary Metric Tiles (Active / Selected Scope) -->
   <div class="tiles" id="tiles"></div>
 
   <div class="cols">
@@ -328,7 +409,7 @@ th.num button { flex-direction: row-reverse; }
           <span><b style="background:var(--warn)"></b>◼ stalled</span>
           <span><b style="background:var(--muted)"></b>· idle</span>
         </div>
-        <div class="hint">Click any card for its task, project and session.</div>
+        <div class="hint">Click any card for its task, project, session and AI host.</div>
       </div>
       <div class="card">
         <h2>Task agents <span class="count" id="taskcount"></span></h2>
@@ -337,6 +418,10 @@ th.num button { flex-direction: row-reverse; }
     </div>
 
     <div>
+      <div class="card">
+        <h2>AI Host Comparison Table</h2>
+        <div id="provtable"></div>
+      </div>
       <div class="card">
         <h2>Token burn <span class="count">last 48 hours</span></h2>
         <div class="chart" id="spark"></div>
@@ -358,6 +443,10 @@ th.num button { flex-direction: row-reverse; }
         <h2>CoreSentinel progress <span class="count" id="memcount"></span></h2>
         <div class="cspath" id="cspath"></div>
         <div class="mem" id="mem"></div>
+        <div id="telemetryBox" style="margin-top:14px;border-top:1px solid var(--hair);padding-top:10px;">
+          <div style="font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)">Recent CoreSentinel Telemetry</div>
+          <div class="telemetry-events" id="televents"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -371,7 +460,7 @@ th.num button { flex-direction: row-reverse; }
   </div>
 
   <div class="card">
-    <h2>Recent sessions</h2>
+    <h2>Recent sessions <span class="count" id="reccount"></span></h2>
     <div id="recent"></div>
   </div>
 </div>
@@ -418,7 +507,14 @@ function dur(ms) {
   return Math.floor(m / 60) + 'h ' + (m % 60) + 'm'
 }
 
-const state = { data: null, status: 'all', projq: '', sort: {}, open: {} }
+const state = {
+  data: null,
+  provider: 'all',
+  status: 'all',
+  projq: '',
+  sort: {},
+  open: {}
+}
 
 function microSpark(points, color) {
   if (points.length < 2) return ''
@@ -432,18 +528,113 @@ function microSpark(points, color) {
   </svg>`
 }
 
+function renderProviderFilter(d) {
+  const provs = d.providers || []
+  const counts = { all: d.sessionCount }
+  provs.forEach(p => { counts[p.id] = p.sessions })
+  
+  const items = [{ id: 'all', name: 'All AI Hosts', icon: '🌐', color: 'var(--s7)', sessions: d.sessionCount }].concat(provs)
+
+  $('provfilter').innerHTML = items.map(p => `
+    <button class="chip" data-prov="${p.id}" aria-pressed="${state.provider === p.id}"
+      style="--chipc:${p.color};--chipwash:${p.color}33">
+      <span>${p.icon || '🤖'}</span>${esc(p.name)}<span class="n">${counts[p.id] || 0}</span>
+    </button>`).join('')
+}
+
+// Render separated AI Host Telemetry Cards
+function renderHostGrid(d) {
+  const provs = d.providers || []
+  if (!provs.length) { $('hostgrid').innerHTML = ''; return }
+
+  $('hostgrid').innerHTML = provs.map(p => {
+    const isSelected = state.provider === p.id
+    const inTok = p.tokens ? p.tokens.input : 0
+    const outTok = p.tokens ? p.tokens.output : 0
+    const rTok = p.tokens ? p.tokens.cacheRead : 0
+    const wTok = p.tokens ? p.tokens.cacheWrite : 0
+    const topTools = p.topTools || []
+
+    return `
+    <div class="host-card" style="--h-color:${p.color}; ${isSelected ? 'border-color:' + p.color : ''}">
+      <div class="host-head">
+        <div class="host-title"><span>${p.icon || '🤖'}</span>${esc(p.name)}</div>
+        <span class="host-vendor">${esc(p.vendor || '')}</span>
+        <span class="host-badge ${p.liveCount ? 'live' : ''}">${p.liveCount ? '▲ ' + p.liveCount + ' live' : p.sessions + ' sessions'}</span>
+      </div>
+
+      <div class="host-metrics">
+        <div class="h-stat">
+          <span class="h-stat-lbl">Tokens Used</span>
+          <span class="h-stat-val">${fmt(p.tok)}</span>
+          <span class="h-stat-sub">${fmt(p.todayTok || 0)} today</span>
+        </div>
+        <div class="h-stat">
+          <span class="h-stat-lbl">Total Cost</span>
+          <span class="h-stat-val">${rm(p.cost, d.myrRate)}</span>
+          <span class="h-stat-sub">$${p.cost.toFixed(2)} USD</span>
+        </div>
+        <div class="h-stat">
+          <span class="h-stat-lbl">Tool Calls</span>
+          <span class="h-stat-val">${fmt(p.toolCalls)}</span>
+          <span class="h-stat-sub">${topTools.length} tool types</span>
+        </div>
+      </div>
+
+      <div class="h-breakdown">
+        <div class="h-row">
+          <span class="lab">Token Breakdown:</span>
+          <span class="val">In: ${fmt(inTok)} · Out: ${fmt(outTok)} · Cache: ${fmt(rTok + wTok)}</span>
+        </div>
+        <div class="h-row">
+          <span class="lab">Top Tool Calls:</span>
+          <div class="tool-pills">
+            ${topTools.map(t => `<span class="tool-pill">${esc(t.name)}: <b>${t.count}</b></span>`).join('') || '<span class="empty">none</span>'}
+          </div>
+        </div>
+      </div>
+    </div>`
+  }).join('')
+}
+
 function renderTiles(d) {
-  const tok = d.totals.tokens
-  const total = tok.input + tok.output + tok.cacheRead + tok.cacheWrite
+  let tok, total, cost, toolCalls, subTok, subCost, subTools, liveCount, sessCount
+  const prov = (d.providers || []).find(p => p.id === state.provider)
+
+  if (prov) {
+    tok = prov.tokens
+    total = prov.tok
+    cost = prov.cost
+    toolCalls = prov.toolCalls
+    liveCount = prov.liveCount
+    sessCount = prov.sessions
+    subTok = fmt(prov.todayTok || 0) + ' today on ' + prov.name
+    subCost = rm(prov.todayCost || 0, d.myrRate) + ' today on ' + prov.name
+    subTools = 'invocations on ' + prov.name
+  } else {
+    tok = d.totals.tokens
+    total = tok.input + tok.output + tok.cacheRead + tok.cacheWrite
+    cost = d.totals.cost
+    toolCalls = d.totals.toolCalls
+    liveCount = d.liveCount
+    sessCount = d.sessionCount
+    const provBreakdown = (d.providers || []).map(p => `${p.name}: ${fmt(p.tok)}`).join(' · ')
+    subTok = provBreakdown || (fmt(total) + ' all time')
+    subCost = rm(d.today.cost, d.myrRate) + ' today · ' + rm(cost, d.myrRate) + ' all time'
+    subTools = (d.providers || []).map(p => `${p.name}: ${p.toolCalls}`).join(' · ') || 'across all sessions'
+  }
+
   const done = d.board.filter(a => a.status === 'done').length
   const hourly = d.hourly.map(h => h.tok)
   const daily = d.daily.map(x => x.cost * d.myrRate)
+
   const tiles = [
-    { lab: 'Live sessions', val: d.liveCount, sub: d.sessionCount + ' tracked', accent: 'var(--good)' },
+    { lab: 'Live sessions', val: liveCount, sub: sessCount + ' tracked' + (prov ? ' on ' + prov.name : ''), accent: 'var(--good)' },
+    { lab: 'AI Hosts Active', val: (d.providers || []).length, sub: (d.providers || []).map(p => p.name).join(', ') || 'None', accent: 'var(--s1)' },
     { lab: 'Agents running', val: d.agentsRunning, sub: done + ' completed · ' + (d.taskCount || 0) + ' task agents', accent: 'var(--s7)' },
-    { lab: 'Tokens today', val: fmt(d.today.tok), sub: fmt(total) + ' all time', accent: 'var(--s1)', spark: hourly, sparkc: 'var(--s1)' },
-    { lab: 'Cost today', val: rm(d.today.cost, d.myrRate), sub: rm(d.totals.cost, d.myrRate) + ' all time', accent: 'var(--s3)', spark: daily, sparkc: 'var(--s3)' },
-    { lab: 'Tool calls', val: fmt(d.totals.toolCalls), sub: 'across all sessions', accent: 'var(--s4)' }
+    { lab: 'Tokens (' + (prov ? prov.name : 'Total') + ')', val: fmt(prov ? prov.tok : total), sub: subTok, accent: 'var(--s3)', spark: hourly, sparkc: 'var(--s3)' },
+    { lab: 'Cost (' + (prov ? prov.name : 'Total') + ')', val: rm(prov ? prov.cost : cost, d.myrRate), sub: subCost, accent: 'var(--s4)', spark: daily, sparkc: 'var(--s4)' },
+    { lab: 'Tool calls (' + (prov ? prov.name : 'Total') + ')', val: fmt(toolCalls), sub: subTools, accent: 'var(--s5)' }
   ]
   $('tiles').innerHTML = tiles.map(t =>
     `<div class="tile" style="--accent:${t.accent}">
@@ -455,15 +646,47 @@ function renderTiles(d) {
   ).join('')
 }
 
+function renderProviderTable(d) {
+  const provs = d.providers || []
+  if (!provs.length) { $('provtable').innerHTML = '<div class="empty">No AI provider data recorded</div>'; return }
+  const totalCost = provs.reduce((n, p) => n + p.cost, 0) || 1
+
+  const cols = [
+    { key: 'name', lab: 'AI Host' },
+    { key: 'sessions', lab: 'Sessions', num: true },
+    { key: 'tok', lab: 'Tokens Used', num: true },
+    { key: 'toolCalls', lab: 'Tool Calls', num: true },
+    { key: 'cost', lab: 'Total Cost', num: true, def: true },
+    { key: 'share', lab: 'Cost Share', num: true }
+  ]
+
+  const rows = provs.map(p => ({
+    ...p,
+    share: (p.cost / totalCost) * 100
+  }))
+
+  table('provtable', 'ptab', cols, rows, (p, c) => {
+    if (c.key === 'name') return `<td class="name"><span style="margin-right:6px">${p.icon}</span>${esc(p.name)}</td>`
+    if (c.key === 'sessions') return `<td class="num">${p.liveCount ? `▲ ${p.liveCount} / ` : ''}${p.sessions}</td>`
+    if (c.key === 'tok') return `<td class="num">${fmt(p.tok)}</td>`
+    if (c.key === 'toolCalls') return `<td class="num">${fmt(p.toolCalls)}</td>`
+    if (c.key === 'cost') return `<td class="num">${rm(p.cost, d.myrRate)} <span style="font-size:10.5px;color:var(--muted)">($${p.cost.toFixed(2)})</span></td>`
+    if (c.key === 'share') return `<td class="num"><span class="mini" title="${p.share.toFixed(1)}%"><i style="width:${p.share}%;background:${p.color}"></i></span> ${p.share.toFixed(1)}%</td>`
+    return `<td class="num">${esc(p[c.key])}</td>`
+  })
+}
+
 function renderLive(d) {
-  $('livecount').textContent = d.liveCount ? d.liveCount + ' active' : ''
-  if (!d.live.length) {
-    $('live').innerHTML = '<div class="empty">No session has written in the last minute. Start working in Claude Code and this lights up.</div>'
+  const liveSessions = (d.live || []).filter(s => state.provider === 'all' || s.provider === state.provider)
+  $('livecount').textContent = liveSessions.length ? liveSessions.length + ' active' : ''
+  if (!liveSessions.length) {
+    $('live').innerHTML = '<div class="empty">No active session in the last 2 minutes. Start working in Claude Code, Gemini, or Codex and this lights up live.</div>'
     return
   }
-  $('live').innerHTML = d.live.map(s => `
+  $('live').innerHTML = liveSessions.map(s => `
     <div class="sess">
       <div class="sess-head">
+        <span class="prov-tag ${esc(s.provider)}">${s.providerIcon || '🤖'} ${esc(s.providerName || s.provider)}</span>
         <span class="sess-title">${esc(s.project || 'unknown')}</span>
         ${s.branch ? `<span class="tag">${esc(s.branch)}</span>` : ''}
         ${s.model ? `<span class="tag"><i class="key" style="background:${slotFor(s.model)}"></i>${esc(s.model)}</span>` : ''}
@@ -495,13 +718,18 @@ function agentCard(a, showName, key) {
   const open = !!state.open[key]
   return `<button class="agent ${a.status}${showName ? '' : ' task'}" style="--sc:${STATUS_COLOR[a.status]}"
       data-key="${esc(key)}" aria-expanded="${open}" title="${esc(a.description || a.name)}">
-    <div class="row1"><i class="dot ${a.status === 'running' ? 'on' : ''}" style="background:${STATUS_COLOR[a.status]}"></i><span class="nm">${esc(title)}</span></div>
+    <div class="row1">
+      <i class="dot ${a.status === 'running' ? 'on' : ''}" style="background:${STATUS_COLOR[a.status]}"></i>
+      <span class="nm">${esc(title)}</span>
+      <span style="margin-left:auto;font-size:11px">${a.providerIcon || ''}</span>
+    </div>
     <div class="st"><span class="ico">${STATUS_ICON[a.status]}</span>${STATUS_LABEL[a.status]}<span class="sub">· ${esc(meta)}</span></div>
     ${detail ? `<div class="tl" title="${esc(detail)}">${esc(detail)}</div>` : ''}
     <div class="more">
       ${a.task ? `<div><b>task</b> ${esc(a.task)}</div>` : ''}
       ${a.type ? `<div><b>type</b> ${esc(a.type)}</div>` : ''}
       ${a.project ? `<div><b>project</b> ${esc(a.project)}</div>` : ''}
+      ${a.provider ? `<div><b>host</b> ${esc(a.provider)}</div>` : ''}
       ${a.sessionId ? `<div><b>session</b> ${esc(a.sessionId.slice(0, 8))}</div>` : ''}
       ${a.scanned ? '' : '<div><b>transcript</b> not scanned</div>'}
     </div>
@@ -518,17 +746,18 @@ function renderBoard(d) {
       <i class="key"></i>${k === 'done' ? 'completed' : k}<span class="n">${counts[k]}</span>
     </button>`).join('')
 
-  const keep = a => state.status === 'all' || a.status === state.status
+  const matchProv = a => state.provider === 'all' || a.provider === state.provider || !a.provider
+  const keep = a => (state.status === 'all' || a.status === state.status) && matchProv(a)
   const board = d.board.filter(keep)
   const tasks = d.tasks.filter(keep)
   const active = d.board.filter(a => a.status !== 'idle').length
-  $('boardcount').textContent = active + ' of ' + d.board.length + ' seen'
+  $('boardcount').textContent = active + ' of ' + d.board.length + ' active'
   $('board').innerHTML = board.length
     ? board.map(a => agentCard(a, true, 'r:' + a.name)).join('')
     : '<div class="empty">no roster agent matches this filter</div>'
   $('taskcount').textContent = tasks.length + ' shown of ' + (d.taskCount || tasks.length) + ' recorded'
   $('tasks').innerHTML = tasks.length
-    ? tasks.map((a, i) => agentCard(a, false, 't:' + i + a.sessionId)).join('')
+    ? tasks.map((a, i) => agentCard(a, false, 't:' + i + (a.sessionId || ''))).join('')
     : '<div class="empty">no task agent matches this filter</div>'
 }
 
@@ -599,9 +828,9 @@ function sparkline(host, points, opts) {
 }
 
 function renderModels(d) {
-  const models = (d.models || []).filter(m => m.cost > 0)
+  const models = (d.models || []).filter(m => m.cost > 0 && (state.provider === 'all' || m.provider === state.provider))
   const host = $('modelstack')
-  if (!models.length) { host.innerHTML = '<div class="empty">no model usage recorded</div>'; $('modelleg').innerHTML = ''; return }
+  if (!models.length) { host.innerHTML = '<div class="empty">no model usage recorded for this filter</div>'; $('modelleg').innerHTML = ''; return }
   const top = models.slice(0, 7)
   const rest = models.slice(7)
   const rows = top.map((m, i) => ({ name: m.name, cost: m.cost, sessions: m.sessions, color: SLOTS[i] }))
@@ -647,7 +876,10 @@ function renderModels(d) {
 }
 
 function renderMix(d) {
-  const t = d.totals.tokens
+  let t = d.totals.tokens
+  const prov = (d.providers || []).find(p => p.id === state.provider)
+  if (prov && prov.tokens) t = prov.tokens
+
   const rows = [
     { lab: 'Cache read', v: t.cacheRead, c: 'var(--s1)' },
     { lab: 'Cache write', v: t.cacheWrite, c: 'var(--s2)' },
@@ -662,7 +894,7 @@ function renderMix(d) {
       <div class="mixbar"><i style="width:${(r.v / max) * 100}%;min-width:${r.v > 0 ? '3px' : '0'};background:${r.c}"></i></div>
       <div class="mixval">${fmt(r.v)} · ${((r.v / total) * 100).toFixed(1)}%</div>
     </div>`).join('') +
-    `<div class="hint">Cache reads bill at 0.1× input — they dominate the count, not the cost.</div>`
+    `<div class="hint">${prov ? prov.name : 'All AI Hosts'}: Token distribution and cache telemetry.</div>`
 }
 
 function renderCharts(d) {
@@ -678,6 +910,7 @@ function renderCharts(d) {
 
   renderModels(d)
   renderMix(d)
+  renderProviderTable(d)
 }
 
 function sortRows(rows, key, dir, numeric) {
@@ -703,14 +936,19 @@ function table(hostId, tableId, cols, rows, cellFor) {
 }
 
 function renderProjects(d) {
-  const all = d.projects
+  const all = d.projects || []
   const q = state.projq.toLowerCase()
-  const rows = all.filter(p => !q || p.name.toLowerCase().includes(q))
+  const rows = all.filter(p => {
+    const matchQ = !q || p.name.toLowerCase().includes(q)
+    const matchProv = state.provider === 'all' || (p.providers && p.providers.includes(state.provider))
+    return matchQ && matchProv
+  })
   $('projcount').textContent = q ? rows.length + ' of ' + all.length : all.length + ' tracked'
   if (!rows.length) { $('projects').innerHTML = '<div class="empty">no project matches “' + esc(state.projq) + '”</div>'; return }
   const maxCost = Math.max(...all.map(p => p.cost), 0.000001)
   const cols = [
     { key: 'name', lab: 'Project' },
+    { key: 'providers', lab: 'AI Hosts' },
     { key: 'sessions', lab: 'Sessions', num: true },
     { key: 'toolCalls', lab: 'Tool calls', num: true },
     { key: 'tok', lab: 'Tokens', num: true },
@@ -721,6 +959,7 @@ function renderProjects(d) {
   const enriched = rows.map(p => ({ ...p, share: p.cost, last: p.lastTs ? Date.parse(p.lastTs) : 0 }))
   table('projects', 'proj', cols, enriched, (p, c) => {
     if (c.key === 'name') return `<td class="name"><i class="key" style="background:${slotFor(p.name)}"></i>${esc(p.name)}</td>`
+    if (c.key === 'providers') return `<td>${(p.providers || []).map(pr => `<span class="prov-tag ${esc(pr)}">${esc(pr)}</span>`).join(' ') || '—'}</td>`
     if (c.key === 'cost') return `<td class="num">${rm(p.cost, d.myrRate)}</td>`
     if (c.key === 'tok') return `<td class="num">${fmt(p.tok)}</td>`
     if (c.key === 'toolCalls') return `<td class="num">${fmt(p.toolCalls)}</td>`
@@ -731,9 +970,12 @@ function renderProjects(d) {
 }
 
 function renderRecent(d) {
-  if (!d.sessions.length) { $('recent').innerHTML = '<div class="empty">nothing yet</div>'; return }
+  const filtered = (d.sessions || []).filter(s => state.provider === 'all' || s.provider === state.provider)
+  $('reccount').textContent = filtered.length + ' sessions'
+  if (!filtered.length) { $('recent').innerHTML = '<div class="empty">nothing yet</div>'; return }
   const cols = [
-    { key: 'name', lab: 'Session' },
+    { key: 'provider', lab: 'AI Host' },
+    { key: 'name', lab: 'Session / Title' },
     { key: 'project', lab: 'Project' },
     { key: 'model', lab: 'Model' },
     { key: 'agentCount', lab: 'Agents', num: true },
@@ -742,13 +984,14 @@ function renderRecent(d) {
     { key: 'cost', lab: 'Cost', num: true },
     { key: 'mtime', lab: 'Last', num: true, def: true }
   ]
-  const rows = d.sessions.map(s => ({
+  const rows = filtered.map(s => ({
     ...s,
     name: s.title || s.id.slice(0, 8),
     tok: s.tokens.input + s.tokens.output + s.tokens.cacheRead + s.tokens.cacheWrite
   }))
   table('recent', 'rec', cols, rows, (s, c) => {
-    if (c.key === 'name') return `<td class="name">${esc(s.name)}</td>`
+    if (c.key === 'provider') return `<td><span class="prov-tag ${esc(s.provider)}">${s.providerIcon || '🤖'} ${esc(s.providerName || s.provider)}</span></td>`
+    if (c.key === 'name') return `<td class="name" title="${esc(s.title || s.id)}">${esc(s.name)}</td>`
     if (c.key === 'model') return `<td>${s.model ? `<span class="tag"><i class="key" style="background:${slotFor(s.model)}"></i>${esc(s.model)}</span>` : '—'}</td>`
     if (c.key === 'cost') return `<td class="num">${rm(s.cost, d.myrRate)}</td>`
     if (c.key === 'tok') return `<td class="num">${fmt(s.tok)}</td>`
@@ -760,7 +1003,7 @@ function renderRecent(d) {
 }
 
 function renderMemory(d) {
-  const p = d.memory.projects
+  const p = d.memory ? d.memory.projects : []
   const cs = d.sentinel || { ok: false, dir: '', source: 'unset' }
   $('memcount').textContent = p.length ? p.length + ' profiles' : ''
   $('cspath').textContent = cs.ok ? cs.dir : 'not bound'
@@ -772,22 +1015,39 @@ function renderMemory(d) {
     $('mem').innerHTML = cs.ok
       ? '<div class="empty">no progress markers found in ' + esc(cs.dir) + '/Projects</div>'
       : '<div class="empty">no CoreSentinel path bound — pass <code>--cs=/path/to/CoreSentinel</code>, set <code>CORESENTINEL_PATH</code>, or add <code>coresentinelPath</code> to <code>iris-monitor.config.json</code></div>'
-    return
+  } else {
+    $('mem').innerHTML = p.map(x => {
+      const c = x.pct >= 80 ? 'var(--s3)' : x.pct >= 40 ? 'var(--s1)' : 'var(--s4)'
+      return `<div class="mitem" title="${esc(x.title)} — ${x.done} of ${x.total} marked done (${x.pct}%)">
+        <div class="mrow">
+          <div class="mname">${esc(x.title)}${x.mojibake ? ` <span class="flag">⚠ ${x.mojibake} mojibake</span>` : ''}</div>
+          <div class="mpct">${x.done}/${x.total}</div>
+        </div>
+        <div class="bar"><i style="width:${x.pct}%;background:${c}"></i></div>
+      </div>`
+    }).join('')
   }
-  $('mem').innerHTML = p.map(x => {
-    const c = x.pct >= 80 ? 'var(--s3)' : x.pct >= 40 ? 'var(--s1)' : 'var(--s4)'
-    return `<div class="mitem" title="${esc(x.title)} — ${x.done} of ${x.total} marked done (${x.pct}%)">
-      <div class="mrow">
-        <div class="mname">${esc(x.title)}${x.mojibake ? ` <span class="flag">⚠ ${x.mojibake} mojibake</span>` : ''}</div>
-        <div class="mpct">${x.done}/${x.total}</div>
+
+  // Render Telemetry
+  const tel = d.telemetry || { events: [], metrics: [] }
+  const events = tel.events.concat(tel.metrics).slice(-8).reverse()
+  if (!events.length) {
+    $('televents').innerHTML = '<div class="empty" style="padding:2px 0">No CoreSentinel telemetry records yet</div>'
+  } else {
+    $('televents').innerHTML = events.map(e => `
+      <div class="t-event">
+        <span class="t-time">${clock(e.recorded_at || e.captured_at || '')}</span>
+        <span class="t-sub">${esc(e.subject || e.name || 'Core')}</span>
+        <span class="t-val">${esc(e.name || e.event_type || '')} (${e.total != null ? e.total + (e.unit || '') : 'logged'})</span>
       </div>
-      <div class="bar"><i style="width:${x.pct}%;background:${c}"></i></div>
-    </div>`
-  }).join('')
+    `).join('')
+  }
 }
 
 function render(d) {
   state.data = d
+  renderProviderFilter(d)
+  renderHostGrid(d)
   renderTiles(d)
   renderLive(d)
   renderBoard(d)
@@ -801,8 +1061,16 @@ function render(d) {
 }
 
 document.addEventListener('click', ev => {
+  const provChip = ev.target.closest('.chip[data-prov]')
+  if (provChip) {
+    state.provider = provChip.dataset.prov
+    if (state.data) render(state.data)
+    return
+  }
+
   const chip = ev.target.closest('.chip[data-status]')
   if (chip) { state.status = chip.dataset.status; if (state.data) renderBoard(state.data); return }
+
   const agent = ev.target.closest('.agent')
   if (agent) {
     const k = agent.dataset.key
@@ -810,12 +1078,13 @@ document.addEventListener('click', ev => {
     agent.setAttribute('aria-expanded', String(!!state.open[k]))
     return
   }
+
   const th = ev.target.closest('th button[data-t]')
   if (th) {
     const t = th.dataset.t, k = th.dataset.k
     const cur = state.sort[t]
     state.sort[t] = { key: k, dir: cur && cur.key === k && cur.dir === 'desc' ? 'asc' : 'desc' }
-    if (state.data) { renderProjects(state.data); renderRecent(state.data) }
+    if (state.data) { renderProjects(state.data); renderRecent(state.data); renderProviderTable(state.data) }
   }
 })
 
@@ -828,14 +1097,14 @@ const THEME_KEY = 'iris-monitor-theme'
 function applyTheme(t) {
   document.documentElement.setAttribute('data-theme', t)
   $('theme').textContent = t === 'dark' ? '☀ Light' : '☾ Dark'
-  try { localStorage.setItem(THEME_KEY, t) } catch (e) { }
+  try { localStorage.setItem(THEME_KEY, t) } catch (err) { console.warn('Storage unavailable', err) }
   if (state.data) renderCharts(state.data)
 }
 $('theme').addEventListener('click', () => {
   applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark')
 })
 let saved = 'dark'
-try { saved = localStorage.getItem(THEME_KEY) || 'dark' } catch (e) { }
+try { saved = localStorage.getItem(THEME_KEY) || 'dark' } catch (err) { saved = 'dark' }
 applyTheme(saved)
 
 let es

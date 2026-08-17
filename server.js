@@ -5,7 +5,6 @@ const path = require('path')
 const os = require('os')
 
 const HOME = os.homedir()
-const PROJECTS_DIR = path.join(HOME, '.claude', 'projects')
 const PUBLIC_DIR = path.join(__dirname, 'public')
 const CONFIG_FILE = path.join(__dirname, 'iris-monitor.config.json')
 
@@ -26,17 +25,22 @@ function isDir(p) {
   try { return fs.statSync(p).isDirectory() } catch { return false }
 }
 
+function isFile(p) {
+  try { return fs.statSync(p).isFile() } catch { return false }
+}
+
 function loadConfig() {
   try { return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) } catch { return {} }
 }
 
 const CONFIG = loadConfig()
 
-// Where this user's CoreSentinel install lives. Resolution order:
-//   --cs=<path>  →  CORESENTINEL_PATH  →  iris-monitor.config.json  →  auto-detect
+// CoreSentinel path resolution
 const CS_CANDIDATES = [
   path.join(HOME, 'Desktop', 'CS'),
   path.join(HOME, 'Desktop', 'CoreSentinel'),
+  path.join(HOME, 'OneDrive - Daythree Digital Berhad', 'Desktop', 'CS'),
+  path.join(HOME, 'OneDrive - Daythree Digital Berhad', 'Desktop', 'CoreSentinel'),
   path.join(HOME, 'CoreSentinel'),
   path.join(HOME, '.coresentinel')
 ]
@@ -63,60 +67,96 @@ const SENTINEL_DIR = SENTINEL.dir
 
 const PORT = Number(argValue('--port=')) || Number(CONFIG.port) || 7777
 const MYR_RATE = Number(argValue('--myr=')) || Number(CONFIG.myrRate) || 4.25
-const LIVE_MS = 60_000
+const LIVE_MS = 120_000
 const AGENT_LIVE_MS = 300_000
 const AGENT_SCAN_DAYS = 7
 const MAX_META_LINE = 2_000_000
 
-// The CoreSentinel squad (02-team-protocol.md). Override with "roster" in the
-// config file if your setup names its agents differently.
+// CoreSentinel squad roster (02-team-protocol.md)
 const DEFAULT_ROSTER = [
-  'Atlas', 'Kai', 'Nova', 'Rex', 'Luna', 'Vera', 'Cato', 'Sage', 'Argus',
-  'Cipher', 'Aegis', 'Delta', 'Indra', 'Echo', 'Probe', 'Scout', 'Ledger'
+  'Scout', 'Architect', 'Builder', 'Tester', 'Security', 'Reviewer',
+  'Optimizer', 'DevOps', 'Migrator', 'Database', 'API', 'AI-Spec',
+  'Debugger', 'Flaky-Fixer', 'Incident', 'Doc-Writer', 'Evolver'
 ]
 const ROSTER = Array.isArray(CONFIG.roster) && CONFIG.roster.length
   ? CONFIG.roster.map(String)
   : DEFAULT_ROSTER
 
-const PRICING = {
-  'claude-fable-5': { in: 10, out: 50 },
-  'claude-mythos-5': { in: 10, out: 50 },
-  'claude-opus-5': { in: 5, out: 25 },
-  'claude-opus-4-8': { in: 5, out: 25 },
-  'claude-opus-4-7': { in: 5, out: 25 },
-  'claude-opus-4-6': { in: 5, out: 25 },
-  'claude-opus-4-5': { in: 5, out: 25 },
-  'claude-opus-4-1': { in: 15, out: 75 },
-  'claude-sonnet-5': { in: 3, out: 15 },
-  'claude-sonnet-4-6': { in: 3, out: 15 },
-  'claude-sonnet-4-5': { in: 3, out: 15 },
-  'claude-haiku-4-5': { in: 1, out: 5 }
-}
-const FAST_PRICING = { 'claude-opus-5': { in: 10, out: 50 }, 'claude-opus-4-8': { in: 10, out: 50 } }
-const DEFAULT_PRICE = { in: 5, out: 25 }
+const ROSTER_SET = new Set(ROSTER.map(n => n.toLowerCase()))
 
-const sessions = new Map()
-const startedAt = Date.now()
-let memory = { projects: [] }
-let scanInfo = { files: 0, ms: 0, at: 0 }
+// Multi-AI Pricing table (USD per 1M tokens)
+const PRICING = {
+  // Anthropic Claude
+  'claude-3-7-sonnet': { in: 3.0, out: 15.0, name: 'Claude 3.7 Sonnet', provider: 'claude' },
+  'claude-3-7-sonnet-20250219': { in: 3.0, out: 15.0, name: 'Claude 3.7 Sonnet', provider: 'claude' },
+  'claude-3-5-sonnet': { in: 3.0, out: 15.0, name: 'Claude 3.5 Sonnet', provider: 'claude' },
+  'claude-3-5-sonnet-20241022': { in: 3.0, out: 15.0, name: 'Claude 3.5 Sonnet', provider: 'claude' },
+  'claude-3-5-haiku': { in: 0.8, out: 4.0, name: 'Claude 3.5 Haiku', provider: 'claude' },
+  'claude-3-5-haiku-20241022': { in: 0.8, out: 4.0, name: 'Claude 3.5 Haiku', provider: 'claude' },
+  'claude-3-opus': { in: 15.0, out: 75.0, name: 'Claude 3 Opus', provider: 'claude' },
+  'claude-opus-5': { in: 5.0, out: 25.0, name: 'Claude Opus 5', provider: 'claude' },
+  'claude-opus-4-8': { in: 5.0, out: 25.0, name: 'Claude Opus 4.8', provider: 'claude' },
+  'claude-opus-4-7': { in: 5.0, out: 25.0, name: 'Claude Opus 4.7', provider: 'claude' },
+  'claude-opus-4-6': { in: 5.0, out: 25.0, name: 'Claude Opus 4.6', provider: 'claude' },
+  'claude-opus-4-5': { in: 5.0, out: 25.0, name: 'Claude Opus 4.5', provider: 'claude' },
+  'claude-sonnet-5': { in: 3.0, out: 15.0, name: 'Claude Sonnet 5', provider: 'claude' },
+  'claude-sonnet-4-6': { in: 3.0, out: 15.0, name: 'Claude Sonnet 4.6', provider: 'claude' },
+  'claude-sonnet-4-5': { in: 3.0, out: 15.0, name: 'Claude Sonnet 4.5', provider: 'claude' },
+  'claude-haiku-4-5': { in: 1.0, out: 5.0, name: 'Claude Haiku 4.5', provider: 'claude' },
+  'claude-fable-5': { in: 10.0, out: 50.0, name: 'Claude Fable 5', provider: 'claude' },
+  'claude-mythos-5': { in: 10.0, out: 50.0, name: 'Claude Mythos 5', provider: 'claude' },
+
+  // Google Gemini / Antigravity
+  'gemini-3.7-flash': { in: 0.10, out: 0.40, name: 'Gemini 3.7 Flash', provider: 'gemini' },
+  'gemini 3.7 flash': { in: 0.10, out: 0.40, name: 'Gemini 3.7 Flash', provider: 'gemini' },
+  'gemini 3.7 flash (high)': { in: 0.10, out: 0.40, name: 'Gemini 3.7 Flash (High)', provider: 'gemini' },
+  'gemini-3.7-pro': { in: 1.25, out: 5.0, name: 'Gemini 3.7 Pro', provider: 'gemini' },
+  'gemini-2.5-pro': { in: 1.25, out: 5.0, name: 'Gemini 2.5 Pro', provider: 'gemini' },
+  'gemini-2.5-flash': { in: 0.075, out: 0.30, name: 'Gemini 2.5 Flash', provider: 'gemini' },
+  'gemini-2.0-flash': { in: 0.10, out: 0.40, name: 'Gemini 2.0 Flash', provider: 'gemini' },
+  'gemini-2.0-flash-exp': { in: 0.10, out: 0.40, name: 'Gemini 2.0 Flash Exp', provider: 'gemini' },
+  'gemini-1.5-pro': { in: 1.25, out: 5.0, name: 'Gemini 1.5 Pro', provider: 'gemini' },
+  'gemini-1.5-flash': { in: 0.075, out: 0.30, name: 'Gemini 1.5 Flash', provider: 'gemini' },
+  'gemini': { in: 0.10, out: 0.40, name: 'Gemini 3.7 Flash', provider: 'gemini' },
+
+  // OpenAI Codex / Models
+  'gpt-4o': { in: 2.50, out: 10.0, name: 'GPT-4o', provider: 'codex' },
+  'gpt-4o-mini': { in: 0.15, out: 0.60, name: 'GPT-4o Mini', provider: 'codex' },
+  'o1': { in: 15.0, out: 60.0, name: 'OpenAI o1', provider: 'codex' },
+  'o1-preview': { in: 15.0, out: 60.0, name: 'OpenAI o1 Preview', provider: 'codex' },
+  'o1-mini': { in: 1.10, out: 4.40, name: 'OpenAI o1 Mini', provider: 'codex' },
+  'o3-mini': { in: 1.10, out: 4.40, name: 'OpenAI o3 Mini', provider: 'codex' },
+  'gpt-4-turbo': { in: 10.0, out: 30.0, name: 'GPT-4 Turbo', provider: 'codex' },
+  'codex': { in: 2.50, out: 10.0, name: 'OpenAI Codex', provider: 'codex' },
+
+  // DeepSeek / Open Standard
+  'deepseek-chat': { in: 0.14, out: 0.28, name: 'DeepSeek V3', provider: 'generic' },
+  'deepseek-reasoner': { in: 0.55, out: 2.19, name: 'DeepSeek R1', provider: 'generic' }
+}
+
+const DEFAULT_PRICE = { in: 2.5, out: 10.0, name: 'Default Model', provider: 'generic' }
 
 function priceFor(model, speed) {
-  const id = String(model || '').replace(/\[[^\]]*\]\s*$/, '').trim()
-  if (speed === 'fast' && FAST_PRICING[id]) return FAST_PRICING[id]
-  return PRICING[id] || DEFAULT_PRICE
+  const raw = String(model || '').toLowerCase().replace(/\[[^\]]*\]\s*$/, '').trim()
+  for (const [key, p] of Object.entries(PRICING)) {
+    if (raw.includes(key.toLowerCase())) return p
+  }
+  return PRICING[raw] || DEFAULT_PRICE
 }
 
 function usdFor(usage, model) {
-  const p = priceFor(model, usage.speed)
+  const p = priceFor(model)
+  const inTok = usage.input_tokens || usage.prompt_tokens || usage.input || 0
+  const outTok = usage.output_tokens || usage.completion_tokens || usage.output || 0
   const cc = usage.cache_creation || {}
   const w5 = cc.ephemeral_5m_input_tokens || 0
   const w1 = cc.ephemeral_1h_input_tokens || 0
-  const declared = usage.cache_creation_input_tokens || 0
+  const declared = usage.cache_creation_input_tokens || usage.cacheWrite || 0
   const wRest = Math.max(0, declared - w5 - w1)
-  const read = usage.cache_read_input_tokens || 0
+  const read = usage.cache_read_input_tokens || usage.cached_input_tokens || usage.cacheRead || 0
   return (
-    (usage.input_tokens || 0) * p.in +
-    (usage.output_tokens || 0) * p.out +
+    inTok * p.in +
+    outTok * p.out +
     read * p.in * 0.1 +
     (w5 + wRest) * p.in * 1.25 +
     w1 * p.in * 2
@@ -127,30 +167,121 @@ function emptyTokens() {
   return { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
 }
 
-function hourKey(ts) { return ts.slice(0, 13) }
-function dayKey(ts) { return ts.slice(0, 10) }
+function hourKey(ts) { return String(ts || '').slice(0, 13) }
+function dayKey(ts) { return String(ts || '').slice(0, 10) }
+
+// AI Provider definitions
+const PROVIDERS = {
+  claude: {
+    id: 'claude',
+    name: 'Claude Code',
+    vendor: 'Anthropic',
+    color: 'var(--s7)',
+    icon: '🟣',
+    roots: [path.join(HOME, '.claude', 'projects')]
+  },
+  antigravity: {
+    id: 'antigravity',
+    name: 'Google Antigravity',
+    vendor: 'Google',
+    color: 'var(--s1)',
+    icon: '🔵',
+    roots: [
+      path.join(HOME, '.gemini', 'antigravity-cli', 'brain'),
+      path.join(HOME, '.antigravity', 'sessions')
+    ]
+  },
+  gemini: {
+    id: 'gemini',
+    name: 'Gemini CLI',
+    vendor: 'Google',
+    color: 'var(--s3)',
+    icon: '⚡',
+    roots: [path.join(HOME, '.gemini', 'tmp')]
+  },
+  codex: {
+    id: 'codex',
+    name: 'OpenAI Codex',
+    vendor: 'OpenAI',
+    color: 'var(--s6)',
+    icon: '🟢',
+    roots: [
+      path.join(HOME, '.codex', 'sessions'),
+      path.join(HOME, '.codex')
+    ]
+  },
+  cursor: {
+    id: 'cursor',
+    name: 'Cursor IDE',
+    vendor: 'Anysphere',
+    color: 'var(--s2)',
+    icon: '🟠',
+    roots: [path.join(HOME, '.cursor')]
+  },
+  copilot: {
+    id: 'copilot',
+    name: 'GitHub Copilot',
+    vendor: 'GitHub',
+    color: 'var(--s5)',
+    icon: '🔷',
+    roots: [path.join(HOME, '.copilot')]
+  },
+  coresentinel: {
+    id: 'coresentinel',
+    name: 'CoreSentinel',
+    vendor: 'Daythree / Wafazz',
+    color: 'var(--s4)',
+    icon: '🛡️',
+    roots: SENTINEL_DIR ? [path.join(SENTINEL_DIR, 'records')] : []
+  }
+}
+
+// Global active sessions map
+const sessions = new Map()
+const startedAt = Date.now()
+let memory = { projects: [] }
+let telemetryData = { metrics: [], events: [], totalEvents: 0 }
+let scanInfo = { files: 0, ms: 0, at: 0, providers: {} }
 
 function toolDetail(name, input) {
-  if (!input || typeof input !== 'object') return ''
-  if (name === 'Bash') {
-    return String(input.command || '')
-      .replace(/^cd\s+("[^"]*"|'[^']*'|\S+)\s*(?:&&|;)?\s*/, '')
+  if (!input) return ''
+  if (typeof input === 'string') return input.slice(0, 90)
+  if (typeof input !== 'object') return ''
+
+  // Claude & generic tools
+  if (name === 'Bash' || name === 'run_command') {
+    const cmd = String(input.command || input.CommandLine || '')
+    return cmd.replace(/^cd\s+("[^"]*"|'[^']*'|\S+)\s*(?:&&|;)?\s*/, '')
       .replace(/\s+/g, ' ')
       .slice(0, 90)
   }
   if (name === 'Agent') return String(input.description || '')
-  if (input.file_path) return String(input.file_path).split('/').slice(-2).join('/')
+  if (name === 'view_file') return path.basename(String(input.AbsolutePath || input.file_path || ''))
+  if (name === 'replace_file_content' || name === 'write_to_file') return path.basename(String(input.TargetFile || input.file_path || ''))
+  if (name === 'list_dir') return path.basename(String(input.DirectoryPath || ''))
+  if (name === 'grep_search') return String(input.Query || input.pattern || '').slice(0, 60)
+  if (name === 'schedule') return String(input.Prompt || '').slice(0, 60)
+  if (name === 'manage_task') return `${input.Action || ''} ${input.TaskId || ''}`.trim()
+  if (name === 'invoke_subagent') {
+    const s = Array.isArray(input.Subagents) && input.Subagents[0]
+    return s ? `${s.Role || s.TypeName}: ${(s.Prompt || '').slice(0, 50)}` : 'subagent'
+  }
+  if (input.file_path) return String(input.file_path).split(/[/\\]/).slice(-2).join('/')
   if (input.pattern) return String(input.pattern).slice(0, 60)
   if (input.prompt) return String(input.prompt).replace(/\s+/g, ' ').slice(0, 70)
   return ''
 }
 
-function newSession(file, dir) {
+function newSession(file, provider, dirName) {
   return {
     id: path.basename(file, '.jsonl'),
     file,
-    dirName: dir,
-    project: dir.split('-').pop() || dir,
+    provider: provider.id,
+    providerName: provider.name,
+    providerIcon: provider.icon,
+    providerColor: provider.color,
+    dirName: dirName || '',
+    project: dirName ? (dirName.split('-').pop() || dirName) : 'General',
     cwd: '',
     branch: '',
     model: '',
@@ -180,11 +311,8 @@ function newSession(file, dir) {
 }
 
 function shouldParse(line) {
-  if (line.length < 20) return false
+  if (line.length < 10) return false
   if (line.length > MAX_META_LINE) return false
-  if (line.startsWith('{"type":"')) {
-    return line.startsWith('{"type":"ai-title"') || line.startsWith('{"type":"queue-operation"')
-  }
   return true
 }
 
@@ -200,7 +328,15 @@ function noteAgentDone(s, text, ts) {
   }
 }
 
-function handleLine(s, line) {
+function bump(map, key, tok, cost) {
+  if (!key) return
+  const cur = map.get(key)
+  if (cur) { cur.tok += tok; cur.cost += cost }
+  else map.set(key, { tok, cost })
+}
+
+// Handle Claude-style JSONL lines
+function handleClaudeLine(s, line) {
   if (!shouldParse(line)) return
   let d
   try { d = JSON.parse(line) } catch { return }
@@ -221,14 +357,23 @@ function handleLine(s, line) {
     if (!s.firstTs || ts < s.firstTs) s.firstTs = ts
     if (ts > s.lastTs) s.lastTs = ts
   }
-  if (d.cwd) s.cwd = d.cwd
+  if (d.cwd) {
+    s.cwd = d.cwd
+    s.project = path.basename(d.cwd) || s.project
+  }
   if (d.gitBranch) s.branch = d.gitBranch
   if (d.version) s.version = d.version
 
   if (type === 'user') {
     s.userTurns++
     const content = d.message && d.message.content
-    if (typeof content === 'string') noteAgentDone(s, content, ts)
+    if (typeof content === 'string') {
+      noteAgentDone(s, content, ts)
+      if (!s.title) {
+        const m = /<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/.exec(content)
+        s.title = m ? m[1].trim().split('\n')[0].slice(0, 80) : content.split('\n')[0].slice(0, 80)
+      }
+    }
     if (Array.isArray(content)) {
       for (const b of content) {
         if (!b || b.type !== 'tool_result' || !b.tool_use_id) continue
@@ -252,12 +397,15 @@ function handleLine(s, line) {
   const u = msg.usage
   if (u) {
     const cost = usdFor(u, msg.model || s.model)
-    const tok = (u.input_tokens || 0) + (u.output_tokens || 0) +
-      (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0)
-    s.tokens.input += u.input_tokens || 0
-    s.tokens.output += u.output_tokens || 0
-    s.tokens.cacheRead += u.cache_read_input_tokens || 0
-    s.tokens.cacheWrite += u.cache_creation_input_tokens || 0
+    const inTok = u.input_tokens || 0
+    const outTok = u.output_tokens || 0
+    const rTok = u.cache_read_input_tokens || 0
+    const wTok = u.cache_creation_input_tokens || 0
+    const tok = inTok + outTok + rTok + wTok
+    s.tokens.input += inTok
+    s.tokens.output += outTok
+    s.tokens.cacheRead += rTok
+    s.tokens.cacheWrite += wTok
     s.cost += cost
     if (ts) {
       bump(s.hourly, hourKey(ts), tok, cost)
@@ -277,10 +425,124 @@ function handleLine(s, line) {
   }
 }
 
-function bump(map, key, tok, cost) {
-  const cur = map.get(key)
-  if (cur) { cur.tok += tok; cur.cost += cost }
-  else map.set(key, { tok, cost })
+// Handle Google Antigravity / Gemini CLI JSONL lines
+function handleAntigravityLine(s, line) {
+  if (!shouldParse(line)) return
+  let d
+  try { d = JSON.parse(line) } catch { return }
+
+  const ts = d.created_at || d.timestamp || d.time
+  if (ts) {
+    if (!s.firstTs || ts < s.firstTs) s.firstTs = ts
+    if (ts > s.lastTs) s.lastTs = ts
+  }
+
+  const type = d.type
+  const content = d.content || ''
+
+  if (type === 'USER_INPUT' || d.source === 'USER_EXPLICIT') {
+    s.userTurns++
+    if (content) {
+      if (!s.title) {
+        const req = /<USER_REQUEST>([\s\S]*?)<\/USER_REQUEST>/.exec(content)
+        s.title = req ? req[1].trim().split('\n')[0].slice(0, 80) : content.split('\n')[0].slice(0, 80)
+      }
+      const m1 = /`Model Selection` from .* to (.*?)\./i.exec(content)
+      const m2 = /Model Selection\` from .* to (.*?)\./i.exec(content)
+      if (m1) s.model = m1[1].trim()
+      else if (m2) s.model = m2[1].trim()
+      else if (!s.model) s.model = 'Gemini 3.7 Flash'
+
+      // Tokens estimate if no usage block
+      const inTok = Math.round(content.length / 3.8)
+      s.tokens.input += inTok
+      const cost = (inTok * 0.10) / 1e6
+      s.cost += cost
+      if (ts) {
+        bump(s.hourly, hourKey(ts), inTok, cost)
+        bump(s.daily, dayKey(ts), inTok, cost)
+      }
+    }
+    return
+  }
+
+  if (type === 'PLANNER_RESPONSE' || d.source === 'MODEL') {
+    s.assistantTurns++
+    if (!s.model) s.model = 'Gemini 3.7 Flash'
+
+    const outText = (d.thinking || '') + (content || '')
+    const outTok = Math.round(outText.length / 3.8)
+    s.tokens.output += outTok
+    const cost = (outTok * 0.40) / 1e6
+    s.cost += cost
+    if (ts) {
+      bump(s.hourly, hourKey(ts), outTok, cost)
+      bump(s.daily, dayKey(ts), outTok, cost)
+    }
+
+    if (Array.isArray(d.tool_calls)) {
+      for (const tc of d.tool_calls) {
+        if (!tc || !tc.name) continue
+        const name = tc.name
+        s.tools[name] = (s.tools[name] || 0) + 1
+        s.toolCalls++
+        const args = tc.args || {}
+        s.recent.push({ ts, tool: name, detail: toolDetail(name, args) })
+        if (s.recent.length > 60) s.recent.splice(0, s.recent.length - 60)
+
+        // Try extracting project / CWD
+        if (!s.cwd && args) {
+          const cand = args.Cwd || args.DirectoryPath || args.SearchPath || (args.AbsolutePath && path.dirname(args.AbsolutePath))
+          if (cand && typeof cand === 'string') {
+            s.cwd = cand.replace(/^["']|["']$/g, '')
+            s.project = path.basename(s.cwd) || s.project
+          }
+        }
+
+        // Subagent detection via invoke_subagent
+        if (name === 'invoke_subagent' && args.Subagents && Array.isArray(args.Subagents)) {
+          for (const sub of args.Subagents) {
+            const roleName = sub.Role || sub.TypeName || 'Specialist'
+            const taskId = `${s.id}-${roleName}-${Date.now()}`
+            const label = agentLabel(roleName, sub.TypeName)
+            s.agents.push({
+              id: taskId,
+              name: label.name,
+              named: label.named,
+              task: sub.Prompt ? sub.Prompt.slice(0, 100) : roleName,
+              type: sub.TypeName || 'subagent',
+              description: sub.Prompt || '',
+              mtime: Date.parse(ts || '') || Date.now(),
+              size: 0,
+              toolCalls: 1,
+              scanned: true,
+              lastTool: { tool: 'invoke_subagent', detail: roleName, ts },
+              done: false
+            })
+          }
+        }
+      }
+    }
+    return
+  }
+
+  // Generic usage block if present
+  if (d.usage) {
+    const u = d.usage
+    const inTok = u.input_tokens || u.prompt_tokens || 0
+    const outTok = u.output_tokens || u.completion_tokens || 0
+    s.tokens.input = Math.max(s.tokens.input, inTok)
+    s.tokens.output = Math.max(s.tokens.output, outTok)
+  }
+}
+
+// General line dispatcher
+function handleLine(s, line) {
+  if (s.provider === 'claude') {
+    handleClaudeLine(s, line)
+  } else {
+    handleAntigravityLine(s, line)
+  }
 }
 
 function readRange(file, start, end) {
@@ -300,7 +562,8 @@ async function ingest(s) {
   s.mtime = st.mtimeMs
   if (st.size === s.offset) return false
   if (st.size < s.offset) {
-    Object.assign(s, newSession(s.file, s.dirName))
+    const prov = PROVIDERS[s.provider] || PROVIDERS.claude
+    Object.assign(s, newSession(s.file, prov, s.dirName))
     st = await fsp.stat(s.file)
   }
   const text = await readRange(s.file, s.offset, st.size)
@@ -312,16 +575,17 @@ async function ingest(s) {
   return true
 }
 
-const ROSTER_SET = new Set(ROSTER.map(n => n.toLowerCase()))
-
 function agentLabel(description, agentType) {
   const desc = String(description || '').trim()
-  const m = /^([A-Za-z][A-Za-z0-9]{1,14})\s*[:—–-]\s+/.exec(desc)
+  const m = /^([A-Za-z][A-Za-z0-9_-]{1,18})\s*[:—–-]\s*/.exec(desc)
   if (m && ROSTER_SET.has(m[1].toLowerCase())) {
     return { name: m[1], named: true, task: desc.slice(m[0].length) }
   }
   if (m) return { name: m[1], named: false, task: desc.slice(m[0].length) }
-  return { name: agentType || 'agent', named: false, task: desc }
+  if (agentType && ROSTER_SET.has(agentType.toLowerCase())) {
+    return { name: agentType, named: true, task: desc }
+  }
+  return { name: agentType || 'Specialist', named: false, task: desc }
 }
 
 function countMatches(text, needle) {
@@ -331,8 +595,6 @@ function countMatches(text, needle) {
   return n
 }
 
-// CoreSentinel profiles track progress with "## Completed" / "## Remaining" list
-// sections instead of [✔] checkboxes, so count items under a named heading.
 function countListItems(text, heading) {
   const head = new RegExp(`^#{1,6}[ \\t]+${heading}[ \\t]*$`, 'im').exec(text)
   if (!head) return 0
@@ -346,13 +608,14 @@ function lastToolFrom(text) {
   const lines = text.split('\n')
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i]
-    if (!line.includes('"tool_use"')) continue
+    if (!line.includes('"tool_use"') && !line.includes('"tool_calls"')) continue
     let d
     try { d = JSON.parse(line) } catch { continue }
-    const blocks = (d.message && d.message.content) || []
+    const blocks = (d.message && d.message.content) || d.tool_calls || []
     for (let j = blocks.length - 1; j >= 0; j--) {
-      if (blocks[j] && blocks[j].type === 'tool_use') {
-        return { tool: blocks[j].name, detail: toolDetail(blocks[j].name, blocks[j].input), ts: d.timestamp }
+      const b = blocks[j]
+      if (b && (b.type === 'tool_use' || b.name)) {
+        return { tool: b.name, detail: toolDetail(b.name, b.input || b.args), ts: d.timestamp || d.created_at }
       }
     }
   }
@@ -365,10 +628,10 @@ function agentStatus(a, now) {
   return now - a.mtime < AGENT_LIVE_MS ? 'running' : 'stalled'
 }
 
-async function loadAgents(s) {
+async function loadClaudeSubagents(s) {
   const dir = path.join(path.dirname(s.file), s.id, 'subagents')
   let entries
-  try { entries = await fsp.readdir(dir) } catch { s.agents = []; return }
+  try { entries = await fsp.readdir(dir) } catch { return }
   const metas = entries.filter(f => f.endsWith('.meta.json'))
   const cache = new Map(s.agents.map(a => [a.id, a]))
   const out = []
@@ -424,38 +687,86 @@ async function loadAgents(s) {
   s.agentMtime = out.length ? out[0].mtime : 0
 }
 
+// Multi-AI Scanner
 async function scanAll() {
   const t0 = Date.now()
-  let dirs = []
-  try { dirs = await fsp.readdir(PROJECTS_DIR) } catch { }
   let files = 0
-  for (const dir of dirs) {
-    const full = path.join(PROJECTS_DIR, dir)
-    let entries = []
-    try { entries = await fsp.readdir(full) } catch { continue }
-    for (const entry of entries) {
-      if (!entry.endsWith('.jsonl')) continue
-      const file = path.join(full, entry)
-      let s = sessions.get(file)
-      if (!s) { s = newSession(file, dir); sessions.set(file, s) }
-      await ingest(s)
-      files++
-      await loadAgents(s)
+  const provCounts = {}
+
+  // 1. Scan Claude Code
+  const claudeRoot = PROVIDERS.claude.roots[0]
+  if (isDir(claudeRoot)) {
+    let dirs = []
+    try { dirs = await fsp.readdir(claudeRoot) } catch { }
+    for (const dir of dirs) {
+      const full = path.join(claudeRoot, dir)
+      let entries = []
+      try { entries = await fsp.readdir(full) } catch { continue }
+      for (const entry of entries) {
+        if (!entry.endsWith('.jsonl')) continue
+        const file = path.join(full, entry)
+        let s = sessions.get(file)
+        if (!s) { s = newSession(file, PROVIDERS.claude, dir); sessions.set(file, s) }
+        await ingest(s)
+        await loadClaudeSubagents(s)
+        files++
+        provCounts.claude = (provCounts.claude || 0) + 1
+      }
     }
   }
-  scanInfo = { files, ms: Date.now() - t0, at: Date.now() }
+
+  // 2. Scan Google Antigravity / Gemini CLI Brain
+  const geminiBrain = PROVIDERS.antigravity.roots[0]
+  if (isDir(geminiBrain)) {
+    let convs = []
+    try { convs = await fsp.readdir(geminiBrain) } catch { }
+    for (const convId of convs) {
+      const logFile = path.join(geminiBrain, convId, '.system_generated', 'logs', 'transcript.jsonl')
+      if (!isFile(logFile)) continue
+      let s = sessions.get(logFile)
+      if (!s) { s = newSession(logFile, PROVIDERS.antigravity, convId); sessions.set(logFile, s) }
+      await ingest(s)
+      files++
+      provCounts.antigravity = (provCounts.antigravity || 0) + 1
+    }
+  }
+
+  // 3. Scan other configured AI sources
+  if (Array.isArray(CONFIG.aiSources)) {
+    for (const src of CONFIG.aiSources) {
+      const sPath = expandHome(src.path)
+      if (!isDir(sPath)) continue
+      const prov = PROVIDERS[src.id] || { id: src.id, name: src.name || src.id, vendor: 'Custom', color: 'var(--s5)', icon: '🤖' }
+      let entries = []
+      try { entries = await fsp.readdir(sPath) } catch { continue }
+      for (const entry of entries) {
+        if (!entry.endsWith('.jsonl')) continue
+        const file = path.join(sPath, entry)
+        let s = sessions.get(file)
+        if (!s) { s = newSession(file, prov, path.basename(sPath)); sessions.set(file, s) }
+        await ingest(s)
+        files++
+        provCounts[prov.id] = (provCounts[prov.id] || 0) + 1
+      }
+    }
+  }
+
+  scanInfo = { files, ms: Date.now() - t0, at: Date.now(), providers: provCounts }
 }
 
 async function refreshFile(file) {
   const s = sessions.get(file)
   if (!s) return scanAll()
   await ingest(s)
-  await loadAgents(s)
+  if (s.provider === 'claude') await loadClaudeSubagents(s)
 }
 
+// CoreSentinel Progress and Telemetry Scanner
 async function scanSentinel() {
   const out = { projects: [] }
   if (!SENTINEL_DIR) { memory = out; return }
+
+  // 1. Projects Progress
   const dir = path.join(SENTINEL_DIR, 'Projects')
   let files = []
   try { files = await fsp.readdir(dir) } catch { }
@@ -484,6 +795,33 @@ async function scanSentinel() {
   }
   out.projects.sort((a, b) => b.total - a.total)
   memory = out
+
+  // 2. Telemetry Records (metrics.jsonl & events.jsonl)
+  const recDir = path.join(SENTINEL_DIR, 'records')
+  const metricsFile = path.join(recDir, 'metrics.jsonl')
+  const eventsFile = path.join(recDir, 'events.jsonl')
+  const metrics = []
+  const events = []
+
+  if (isFile(metricsFile)) {
+    try {
+      const lines = (await fsp.readFile(metricsFile, 'utf8')).trim().split('\n')
+      for (const line of lines.slice(-20)) {
+        try { metrics.push(JSON.parse(line)) } catch { }
+      }
+    } catch { }
+  }
+
+  if (isFile(eventsFile)) {
+    try {
+      const lines = (await fsp.readFile(eventsFile, 'utf8')).trim().split('\n')
+      for (const line of lines.slice(-20)) {
+        try { events.push(JSON.parse(line)) } catch { }
+      }
+    } catch { }
+  }
+
+  telemetryData = { metrics, events, totalEvents: events.length }
 }
 
 function mergeBuckets(getter, limit) {
@@ -508,11 +846,15 @@ function sessionLive(s, now) {
 function sessionCard(s, withDetail, now) {
   const card = {
     id: s.id,
-    project: path.basename(s.cwd || s.project),
+    provider: s.provider,
+    providerName: s.providerName,
+    providerIcon: s.providerIcon,
+    providerColor: s.providerColor,
+    project: path.basename(s.cwd || s.project || 'General').replace(/^["']|["']$/g, ''),
     cwd: s.cwd,
     branch: s.branch,
-    model: s.model,
-    title: s.title,
+    model: s.model || (s.provider === 'claude' ? 'Claude 3.7 Sonnet' : 'Gemini 3.7 Flash'),
+    title: s.title || s.project,
     lastTs: s.lastTs,
     mtime: activeMs(s),
     tokens: s.tokens,
@@ -546,8 +888,10 @@ function buildBoard(now) {
         toolCalls: a.toolCalls,
         scanned: a.scanned,
         lastTool: a.lastTool,
-        project: path.basename(s.cwd || s.project),
-        sessionId: s.id
+        project: path.basename(s.cwd || s.project || 'General').replace(/^["']|["']$/g, ''),
+        sessionId: s.id,
+        provider: s.provider,
+        providerIcon: s.providerIcon
       }
       if (a.named) {
         const key = a.name.toLowerCase()
@@ -568,10 +912,12 @@ function buildBoard(now) {
   }
   const roster = ROSTER.map(name => {
     const hit = named.get(name.toLowerCase())
-    return hit ? { ...hit, name, roster: true } : { name, roster: true, status: 'idle', mtime: 0, toolCalls: 0, scanned: true }
+    return hit
+      ? { ...hit, name, roster: true }
+      : { name, roster: true, status: 'idle', mtime: 0, toolCalls: 0, scanned: true, provider: 'coresentinel', providerIcon: '🛡️' }
   })
   tasks.sort((a, b) => (b.status === 'running') - (a.status === 'running') || b.mtime - a.mtime)
-  return { roster, tasks: tasks.slice(0, 14), taskCount: tasks.length }
+  return { roster, tasks: tasks.slice(0, 16), taskCount: tasks.length }
 }
 
 function snapshot() {
@@ -580,6 +926,7 @@ function snapshot() {
   const totals = { tokens: emptyTokens(), cost: 0, toolCalls: 0 }
   const projects = new Map()
   const models = new Map()
+  const providerStats = new Map()
   const today = dayKey(new Date().toISOString())
   let todayTok = 0
   let todayCost = 0
@@ -591,27 +938,80 @@ function snapshot() {
     totals.tokens.cacheWrite += s.tokens.cacheWrite
     totals.cost += s.cost
     totals.toolCalls += s.toolCalls
+
     const d = s.daily.get(today)
     if (d) { todayTok += d.tok; todayCost += d.cost }
-    const key = path.basename(s.cwd || s.project)
-    const p = projects.get(key) || { name: key, sessions: 0, tok: 0, cost: 0, lastTs: '', toolCalls: 0 }
+
+    const key = path.basename(s.cwd || s.project || 'General').replace(/^["']|["']$/g, '')
+    const p = projects.get(key) || { name: key, sessions: 0, tok: 0, cost: 0, lastTs: '', toolCalls: 0, providers: new Set() }
     p.sessions++
     p.tok += s.tokens.input + s.tokens.output + s.tokens.cacheRead + s.tokens.cacheWrite
     p.cost += s.cost
     p.toolCalls += s.toolCalls
+    if (s.provider) p.providers.add(s.provider)
     if (s.lastTs > p.lastTs) p.lastTs = s.lastTs
     projects.set(key, p)
-    if (s.model) {
-      const m = models.get(s.model) || { name: s.model, sessions: 0, tok: 0, cost: 0 }
-      m.sessions++
-      m.tok += s.tokens.input + s.tokens.output + s.tokens.cacheRead + s.tokens.cacheWrite
-      m.cost += s.cost
-      models.set(s.model, m)
+
+    const modelName = s.model || (s.provider === 'claude' ? 'Claude 3.7 Sonnet' : 'Gemini 3.7 Flash')
+    const m = models.get(modelName) || { name: modelName, sessions: 0, tok: 0, cost: 0, provider: s.provider }
+    m.sessions++
+    m.tok += s.tokens.input + s.tokens.output + s.tokens.cacheRead + s.tokens.cacheWrite
+    m.cost += s.cost
+    models.set(modelName, m)
+
+    const provKey = s.provider || 'claude'
+    const pv = providerStats.get(provKey) || {
+      id: provKey,
+      name: s.providerName || provKey,
+      vendor: (PROVIDERS[provKey] && PROVIDERS[provKey].vendor) || 'AI',
+      icon: s.providerIcon || '🤖',
+      color: s.providerColor || 'var(--s1)',
+      sessions: 0,
+      liveCount: 0,
+      tokens: emptyTokens(),
+      tok: 0,
+      todayTok: 0,
+      cost: 0,
+      todayCost: 0,
+      toolCalls: 0,
+      todayToolCalls: 0,
+      tools: {},
+      lastActive: 0
     }
+    pv.sessions++
+    pv.tokens.input += s.tokens.input
+    pv.tokens.output += s.tokens.output
+    pv.tokens.cacheRead += s.tokens.cacheRead
+    pv.tokens.cacheWrite += s.tokens.cacheWrite
+    const sTotalTok = s.tokens.input + s.tokens.output + s.tokens.cacheRead + s.tokens.cacheWrite
+    pv.tok += sTotalTok
+    pv.cost += s.cost
+    pv.toolCalls += s.toolCalls
+    if (s.mtime > pv.lastActive) pv.lastActive = s.mtime
+    if (sessionLive(s, now)) pv.liveCount++
+
+    if (d) {
+      pv.todayTok += d.tok
+      pv.todayCost += d.cost
+    }
+
+    for (const [tName, tCount] of Object.entries(s.tools || {})) {
+      pv.tools[tName] = (pv.tools[tName] || 0) + tCount
+    }
+
+    providerStats.set(provKey, pv)
+  }
+
+  // Format top tools for each provider
+  for (const pv of providerStats.values()) {
+    pv.topTools = Object.entries(pv.tools)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6)
+      .map(([name, count]) => ({ name, count }))
   }
 
   const live = all.filter(s => sessionLive(s, now)).sort((a, b) => activeMs(b) - activeMs(a))
-  const recentSessions = all.filter(s => s.assistantTurns > 0).sort((a, b) => activeMs(b) - activeMs(a)).slice(0, 30)
+  const recentSessions = all.filter(s => s.assistantTurns > 0 || s.userTurns > 0).sort((a, b) => activeMs(b) - activeMs(a)).slice(0, 40)
   const board = buildBoard(now)
 
   return {
@@ -622,7 +1022,7 @@ function snapshot() {
     scan: scanInfo,
     totals,
     today: { tok: todayTok, cost: todayCost },
-    live: live.slice(0, 3).map(s => sessionCard(s, true, now)),
+    live: live.slice(0, 5).map(s => sessionCard(s, true, now)),
     liveCount: live.length,
     sessions: recentSessions.map(s => sessionCard(s, false, now)),
     sessionCount: all.length,
@@ -633,9 +1033,11 @@ function snapshot() {
     taskCount: board.taskCount,
     hourly: mergeBuckets(s => s.hourly, 48),
     daily: mergeBuckets(s => s.daily, 30),
-    projects: [...projects.values()].sort((a, b) => b.cost - a.cost),
+    projects: [...projects.values()].map(p => ({ ...p, providers: [...p.providers] })).sort((a, b) => b.cost - a.cost),
     models: [...models.values()].sort((a, b) => b.cost - a.cost),
+    providers: [...providerStats.values()].sort((a, b) => b.cost - a.cost),
     memory,
+    telemetry: telemetryData,
     sentinel: { dir: SENTINEL_DIR, source: SENTINEL.source, ok: SENTINEL.ok }
   }
 }
@@ -672,33 +1074,55 @@ function queueWork(file) {
   }, 350)
 }
 
+// Multi-Directory Watcher
 function watchAll() {
-  try {
-    fs.watch(PROJECTS_DIR, { recursive: true }, (_ev, rel) => {
-      if (!rel) return queueWork(null)
-      const parts = rel.split(path.sep)
-      if (parts.length >= 2 && parts[1].endsWith('.jsonl')) {
-        return queueWork(path.join(PROJECTS_DIR, parts[0], parts[1]))
-      }
-      if (parts.length >= 3 && parts[2] === 'subagents') {
-        return queueWork(path.join(PROJECTS_DIR, parts[0], parts[1] + '.jsonl'))
-      }
-      queueWork(null)
-    })
-  } catch (e) {
-    console.error('watch failed, falling back to polling:', e.message)
-    setInterval(() => queueWork(null), 5000)
+  // Watch Claude
+  const claudeRoot = PROVIDERS.claude.roots[0]
+  if (isDir(claudeRoot)) {
+    try {
+      fs.watch(claudeRoot, { recursive: true }, (_ev, rel) => {
+        if (!rel) return queueWork(null)
+        const parts = rel.split(path.sep)
+        if (parts.length >= 2 && parts[1].endsWith('.jsonl')) {
+          return queueWork(path.join(claudeRoot, parts[0], parts[1]))
+        }
+        queueWork(null)
+      })
+    } catch { }
   }
-  if (!SENTINEL.ok) return
-  try {
-    fs.watch(SENTINEL_DIR, { recursive: true }, () => {
-      clearTimeout(watchAll._m)
-      watchAll._m = setTimeout(async () => { await scanSentinel(); schedulePush() }, 800)
-    })
-  } catch { }
+
+  // Watch Antigravity / Gemini Brain
+  const geminiBrain = PROVIDERS.antigravity.roots[0]
+  if (isDir(geminiBrain)) {
+    try {
+      fs.watch(geminiBrain, { recursive: true }, (_ev, rel) => {
+        if (!rel) return queueWork(null)
+        if (rel.endsWith('transcript.jsonl')) {
+          return queueWork(path.join(geminiBrain, rel))
+        }
+        queueWork(null)
+      })
+    } catch { }
+  }
+
+  // Watch CoreSentinel
+  if (SENTINEL.ok) {
+    try {
+      fs.watch(SENTINEL_DIR, { recursive: true }, () => {
+        clearTimeout(watchAll._m)
+        watchAll._m = setTimeout(async () => { await scanSentinel(); schedulePush() }, 800)
+      })
+    } catch { }
+  }
 }
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' }
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css',
+  '.js': 'text/javascript',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json'
+}
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost')
@@ -756,22 +1180,18 @@ function reportSentinel() {
   } else {
     console.log('CoreSentinel  → ⚠ not configured — session monitoring still works')
   }
-  console.log('              bind it with one of:')
-  console.log('                node server.js --cs=/path/to/CoreSentinel')
-  console.log('                CORESENTINEL_PATH=/path/to/CoreSentinel npm start')
-  console.log('                echo \'{"coresentinelPath":"~/Desktop/CS"}\' > iris-monitor.config.json')
 }
 
 async function main() {
-  process.stdout.write('scanning ' + PROJECTS_DIR + ' ... ')
+  process.stdout.write('Scanning all active AI sources across CoreSentinel...\n')
   await scanAll()
   await scanSentinel()
-  console.log(`${scanInfo.files} sessions in ${scanInfo.ms}ms`)
+  console.log(`✓ Scanned ${scanInfo.files} sessions across providers (${Object.entries(scanInfo.providers).map(([k, v]) => `${k}: ${v}`).join(', ')}) in ${scanInfo.ms}ms`)
   reportSentinel()
   watchAll()
   setInterval(schedulePush, 5000)
   server.listen(PORT, () => {
-    console.log(`CoreSentinel Monitoring → http://localhost:${PORT}`)
+    console.log(`\n🛡️  CoreSentinel Multi-AI Dashboard → http://localhost:${PORT}`)
   })
 }
 

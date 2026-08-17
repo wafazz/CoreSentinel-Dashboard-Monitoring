@@ -36,7 +36,7 @@ Then open <http://localhost:7777> in your browser.
 
 ```json
 {
-  "coresentinelPath": "C:/Users/fakrul.hakim/OneDrive - Daythree Digital Berhad/Desktop/CS",
+  "coresentinelPath": "~/Desktop/CS",
   "port": 7777,
   "myrRate": 4.25,
   "roster": [

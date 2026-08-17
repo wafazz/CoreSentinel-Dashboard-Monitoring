@@ -37,13 +37,17 @@ The dashboard works out-of-the-box with auto-detection. To customize settings, c
 
 ```json
 {
-  "coresentinelPath": "C:/Users/fakrul.hakim/OneDrive - Daythree Digital Berhad/Desktop/CS",
+  "coresentinelPath": "~/Desktop/CS",
   "port": 7777,
   "myrRate": 4.25,
   "roster": [
     "Scout", "Architect", "Builder", "Tester", "Security", "Reviewer",
     "Optimizer", "DevOps", "Migrator", "Database", "API", "AI-Spec",
     "Debugger", "Flaky-Fixer", "Incident", "Doc-Writer", "Evolver"
+  ],
+  "aiSources": [
+    { "id": "claude", "name": "Claude Code", "path": "~/.claude/projects" },
+    { "id": "antigravity", "name": "Google Antigravity", "path": "~/.gemini/antigravity-cli/brain" }
   ]
 }
 ```
